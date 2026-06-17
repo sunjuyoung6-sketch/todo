@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TODO 리스트</title>
+<style>
+  :root {
+    --main: #4a6cf7;
+    --main-dark: #3955d6;
+    --bg: #f4f6fb;
+    --text: #2b2f3a;
+    --done: #9aa3b5;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 0 16px 60px;
+  }
+
+  header {
+    text-align: center;
+    padding: 40px 0 24px;
+  }
+
+  header h1 {
+    color: var(--main-dark);
+    font-size: 1.8rem;
+  }
+
+  .container {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .input-row input {
+    flex: 1;
+    padding: 12px 14px;
+    border: 1px solid #d7dcec;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+  }
+
+  .input-row button {
+    background: var(--main);
+    color: white;
+    border: none;
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+
+  .input-row button:hover {
+    background: var(--main-dark);
+  }
+
+  .filters {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .filters button {
+    flex: 1;
+    background: white;
+    border: 1px solid #d7dcec;
+    color: var(--text);
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .filters button.active {
+    background: var(--main);
+    color: white;
+    border-color: var(--main);
+  }
+
+  ul#list {
+    list-style: none;
+  }
+
+  .item {
+    background: white;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--main);
+    cursor: pointer;
+  }
+
+  .item .text {
+    flex: 1;
+    font-size: 0.95rem;
+    word-break: break-all;
+  }
+
+  .item.done .text {
+    color: var(--done);
+    text-decoration: line-through;
+  }
+
+  .item .delete {
+    background: none;
+    border: none;
+    color: #c0c6d6;
+    font-size: 1.1rem;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .item .delete:hover {
+    color: #e25c5c;
+  }
+
+  .empty {
+    text-align: center;
+    color: #a3aac0;
+    padding: 30px 0;
+    font-size: 0.9rem;
+  }
+
+  .counter {
+    text-align: center;
+    color: #8990a8;
+    font-size: 0.85rem;
+    margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <h1>✅ TODO 리스트</h1>
+  </header>
+
+  <div class="container">
+
+    <div class="input-row">
+      <input type="text" id="taskInput" placeholder="할 일을 입력하세요" onkeydown="if(event.key==='Enter') addTask()">
+      <button onclick="addTask()">추가</button>
+    </div>
+
+    <div class="filters">
+      <button class="active" data-filter="all" onclick="setFilter('all')">전체</button>
+      <button data-filter="active" onclick="setFilter('active')">진행중</button>
+      <button data-filter="done" onclick="setFilter('done')">완료</button>
+    </div>
+
+    <ul id="list"></ul>
+
+    <div class="counter" id="counter"></div>
+
+  </div>
+
+<script>
+  let filter = 'all';
+
+  function getTasks() {
+    return JSON.parse(localStorage.getItem('todoTasks') || '[]');
+  }
+
+  function saveTasks(tasks) {
+    localStorage.setItem('todoTasks', JSON.stringify(tasks));
+  }
+
+  function addTask() {
+    const input = document.getElementById('taskInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const tasks = getTasks();
+    tasks.push({ id: Date.now(), text, done: false });
+    saveTasks(tasks);
+
+    input.value = '';
+    render();
+  }
+
+  function toggleTask(id) {
+    const tasks = getTasks().map(t => t.id === id ? { ...t, done: !t.done } : t);
+    saveTasks(tasks);
+    render();
+  }
+
+  function deleteTask(id) {
+    const tasks = getTasks().filter(t => t.id !== id);
+    saveTasks(tasks);
+    render();
+  }
+
+  function setFilter(f) {
+    filter = f;
+    document.querySelectorAll('.filters button').forEach(b => {
+      b.classList.toggle('active', b.dataset.filter === f);
+    });
+    render();
+  }
+
+  function render() {
+    const tasks = getTasks();
+    const list = document.getElementById('list');
+
+    let filtered = tasks;
+    if (filter === 'active') filtered = tasks.filter(t => !t.done);
+    if (filter === 'done') filtered = tasks.filter(t => t.done);
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty">할 일이 없어요</div>';
+    } else {
+      list.innerHTML = filtered.map(t => `
+        <li class="item ${t.done ? 'done' : ''}">
+          <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})">
+          <span class="text">${t.text}</span>
+          <button class="delete" onclick="deleteTask(${t.id})">✕</button>
+        </li>
+      `).join('');
+    }
+
+    const remaining = tasks.filter(t => !t.done).length;
+    document.getElementById('counter').textContent =
+      tasks.length === 0 ? '' : `남은 할 일 ${remaining}개 / 전체 ${tasks.length}개`;
+  }
+
+  render();
+</script>
+
+</body>
+</html>
